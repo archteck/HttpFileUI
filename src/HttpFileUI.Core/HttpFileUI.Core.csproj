@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Everything the app does, without any UI: parse .http files, resolve variables and environments, send requests.
+       Kept apart from the Avalonia app so it can move into a bigger tool later. -->
+  <PropertyGroup>
+    <RootNamespace>HttpFileUI.Core</RootNamespace>
+    <!-- LibraryImport (crypt32, for "Encrypted" environment values on Windows) generates unsafe code -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="HttpFileUI.Tests" />
+  </ItemGroup>
+</Project>

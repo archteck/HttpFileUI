@@ -1,0 +1,286 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:HttpFileUI.ViewModels"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        mc:Ignorable="d" d:DesignWidth="1400" d:DesignHeight="800"
+        x:Class="HttpFileUI.Views.MainWindow"
+        x:DataType="vm:MainWindowViewModel"
+        Icon="/Assets/httpfileui.ico"
+        Width="1400"
+        Height="800"
+        MinWidth="1000"
+        MinHeight="560"
+        WindowStartupLocation="CenterScreen"
+        Title="{x:Static vm:MainWindowViewModel.WindowTitle}">
+    <Design.DataContext>
+        <vm:MainWindowViewModel />
+    </Design.DataContext>
+    <Window.KeyBindings>
+        <KeyBinding Gesture="Ctrl+Enter" Command="{Binding SendCommand}" />
+        <KeyBinding Gesture="F5" Command="{Binding SendCommand}" />
+        <KeyBinding Gesture="Ctrl+S" Command="{Binding SaveCommand}" />
+        <KeyBinding Gesture="Ctrl+N" Command="{Binding NewFileCommand}" />
+        <KeyBinding Gesture="Escape" Command="{Binding CancelCommand}" />
+    </Window.KeyBindings>
+    <Window.Styles>
+        <Style Selector="TextBlock.Hint">
+            <Setter Property="Foreground" Value="{DynamicResource SubtleForegroundBrush}" />
+            <Setter Property="FontSize" Value="12" />
+        </Style>
+        <Style Selector="TextBlock.Header">
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Foreground" Value="{DynamicResource SubtleForegroundBrush}" />
+        </Style>
+        <Style Selector="TextBlock.Mono, SelectableTextBlock.Mono">
+            <Setter Property="FontFamily" Value="Cascadia Mono,Consolas,Menlo,DejaVu Sans Mono,monospace" />
+            <Setter Property="FontSize" Value="13" />
+        </Style>
+        <Style Selector="TextBox.Mono">
+            <Setter Property="FontFamily" Value="Cascadia Mono,Consolas,Menlo,DejaVu Sans Mono,monospace" />
+            <Setter Property="FontSize" Value="13" />
+        </Style>
+        <Style Selector="Border.Banner">
+            <Setter Property="Padding" Value="10,8" />
+            <Setter Property="CornerRadius" Value="4" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Margin" Value="0,0,0,8" />
+        </Style>
+        <Style Selector="Border.Method">
+            <Setter Property="Padding" Value="5,1" />
+            <Setter Property="CornerRadius" Value="4" />
+            <Setter Property="MinWidth" Value="58" />
+            <Setter Property="Background" Value="{DynamicResource BadgeInfoBrush}" />
+            <Setter Property="VerticalAlignment" Value="Top" />
+            <Setter Property="Margin" Value="0,1,8,0" />
+        </Style>
+        <Style Selector="Border.Method TextBlock">
+            <Setter Property="FontSize" Value="11" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="HorizontalAlignment" Value="Center" />
+        </Style>
+        <Style Selector="Border.Status">
+            <Setter Property="Padding" Value="8,2" />
+            <Setter Property="CornerRadius" Value="4" />
+            <Setter Property="Background" Value="{DynamicResource BadgeMutedBrush}" />
+        </Style>
+        <Style Selector="Border.Status.good">
+            <Setter Property="Background" Value="{DynamicResource GoodBackgroundBrush}" />
+        </Style>
+        <Style Selector="Border.Status.bad">
+            <Setter Property="Background" Value="{DynamicResource BadgeBadBrush}" />
+        </Style>
+        <Style Selector="TabItem">
+            <Setter Property="FontSize" Value="14" />
+            <Setter Property="MinHeight" Value="32" />
+            <Setter Property="Padding" Value="10,0" />
+        </Style>
+        <Style Selector="ListBox.Rows > ListBoxItem">
+            <Setter Property="Padding" Value="8,5" />
+        </Style>
+        <Style Selector="Button.Small">
+            <Setter Property="Padding" Value="8,4" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+    </Window.Styles>
+
+    <DockPanel>
+        <Menu DockPanel.Dock="Top">
+            <MenuItem Header="_File">
+                <MenuItem Header="_New .http file..." Command="{Binding NewFileCommand}" InputGesture="Ctrl+N" />
+                <MenuItem Header="_Open file..." Click="OpenFile_OnClick" />
+                <MenuItem Header="_Save" Command="{Binding SaveCommand}" InputGesture="Ctrl+S" IsEnabled="{Binding HasFile}" />
+                <MenuItem Header="_Reload from disk" Command="{Binding ReloadCommand}" IsEnabled="{Binding HasFile}" />
+                <MenuItem Header="Open containing _folder" Click="OpenFolder_OnClick" IsEnabled="{Binding HasFile}" />
+                <Separator />
+                <MenuItem Header="Search the folder _again" Command="{Binding ScanCommand}" />
+                <Separator />
+                <MenuItem Header="E_xit" Click="Exit_OnClick" />
+            </MenuItem>
+            <MenuItem Header="_Request">
+                <MenuItem Header="_Send" Command="{Binding SendCommand}" InputGesture="Ctrl+Enter" />
+                <MenuItem Header="_Cancel" Command="{Binding CancelCommand}" InputGesture="Escape" />
+                <MenuItem Header="Copy as c_url" Click="CopyCurl_OnClick" />
+                <Separator />
+                <MenuItem Header="Reload _environments" Command="{Binding ReloadEnvironmentsCommand}" />
+            </MenuItem>
+            <MenuItem Header="_View">
+                <MenuItem Header="_Follow redirects" ToggleType="CheckBox" IsChecked="{Binding FollowRedirects}" />
+                <MenuItem Header="Accept _localhost certificates" ToggleType="CheckBox" IsChecked="{Binding TrustLocalhostCertificates}"
+                          ToolTip.Tip="Accept an untrusted certificate from localhost only (the ASP.NET development certificate). Other hosts are always checked." />
+                <MenuItem Header="_Wrap response lines" ToggleType="CheckBox" IsChecked="{Binding WrapResponse}" />
+                <MenuItem Header="_Timeout">
+                    <MenuItem Header="10 seconds" Command="{Binding SetTimeoutCommand}" CommandParameter="10" />
+                    <MenuItem Header="30 seconds" Command="{Binding SetTimeoutCommand}" CommandParameter="30" />
+                    <MenuItem Header="100 seconds" Command="{Binding SetTimeoutCommand}" CommandParameter="100" />
+                    <MenuItem Header="5 minutes" Command="{Binding SetTimeoutCommand}" CommandParameter="300" />
+                </MenuItem>
+            </MenuItem>
+            <MenuItem Header="_Help">
+                <MenuItem Header="_Check for updates" Command="{Binding CheckForAppUpdateCommand}" />
+                <MenuItem Header="Update and _relaunch" Command="{Binding DownloadAndRunUpdateCommand}" IsEnabled="{Binding CanDownloadAppUpdate}" />
+            </MenuItem>
+        </Menu>
+
+        <Border DockPanel.Dock="Bottom" Background="{DynamicResource StatusBarBackgroundBrush}"
+                BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,1,0,0">
+            <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Text="{Binding StatusMessage}" Margin="10,5" TextTrimming="CharacterEllipsis" />
+                <TextBlock Grid.Column="1" Classes="Hint" Margin="10,5" Text="{Binding TimeoutSeconds, StringFormat='Timeout {0} s'}" />
+                <ProgressBar Grid.ColumnSpan="2" IsIndeterminate="True" IsVisible="{Binding IsBusy}"
+                             VerticalAlignment="Top" Height="2" MinHeight="2" />
+            </Grid>
+        </Border>
+
+        <Border DockPanel.Dock="Top" Classes="Banner" Margin="12,12,12,0" IsVisible="{Binding IsUpdateAvailable}"
+                Background="{DynamicResource InfoBackgroundBrush}" BorderBrush="{DynamicResource InfoBorderBrush}">
+            <Grid ColumnDefinitions="*,Auto">
+                <TextBlock VerticalAlignment="Center" Text="{Binding UpdateBannerText}" />
+                <Button Grid.Column="1" Command="{Binding DownloadAndRunUpdateCommand}"
+                        IsEnabled="{Binding CanDownloadAppUpdate}">Update and relaunch</Button>
+            </Grid>
+        </Border>
+
+        <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto,Auto" Margin="12,12,12,0">
+            <TextBox Text="{Binding RootFolder}" PlaceholderText="Folder with your .http files (a repository, or a folder of repositories)" />
+            <Button Grid.Column="1" Margin="6,0,0,0" Click="BrowseRoot_OnClick" ToolTip.Tip="Pick a folder">...</Button>
+            <Button Grid.Column="2" Margin="6,0,0,0" Command="{Binding ScanCommand}"
+                    ToolTip.Tip="Find the .http and .rest files in the folder">Search</Button>
+        </Grid>
+
+        <Grid ColumnDefinitions="250,6,*,6,520" Margin="12">
+            <!-- Left: files and requests -->
+            <Grid Grid.Column="0" RowDefinitions="Auto,*,6,Auto,2*">
+                <TextBlock Classes="Header" Margin="0,0,0,6" Text="FILES" />
+                <ListBox Grid.Row="1" Classes="Rows" ItemsSource="{Binding Files}" SelectedItem="{Binding SelectedFile}">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate x:DataType="vm:FileItemViewModel">
+                            <StackPanel Spacing="1" ToolTip.Tip="{Binding Path}">
+                                <TextBlock FontWeight="SemiBold" Text="{Binding Title}" TextTrimming="CharacterEllipsis" />
+                                <TextBlock Classes="Hint" Text="{Binding Subtitle}" TextTrimming="CharacterEllipsis" />
+                            </StackPanel>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+                <TextBlock Grid.Row="3" Classes="Header" Margin="0,8,0,6" Text="REQUESTS" />
+                <ListBox Grid.Row="4" Classes="Rows" x:Name="RequestList" ItemsSource="{Binding Requests}"
+                         SelectedItem="{Binding SelectedRequest}">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate x:DataType="vm:RequestItemViewModel">
+                            <Grid ColumnDefinitions="Auto,*" ToolTip.Tip="{Binding Tip}" Background="Transparent"
+                                  Tapped="Request_OnTapped" DoubleTapped="Request_OnDoubleTapped">
+                                <Border Classes="Method">
+                                    <TextBlock Text="{Binding Method}" />
+                                </Border>
+                                <StackPanel Grid.Column="1" Spacing="1">
+                                    <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" />
+                                    <TextBlock Classes="Hint" Text="{Binding Subtitle}" TextTrimming="CharacterEllipsis" />
+                                </StackPanel>
+                            </Grid>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </Grid>
+
+            <GridSplitter Grid.Column="1" Width="6" Background="Transparent" ResizeDirection="Columns" />
+
+            <!-- Middle: the file -->
+            <DockPanel Grid.Column="2">
+                <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto,Auto,Auto" Margin="0,0,0,6">
+                    <StackPanel VerticalAlignment="Center" Spacing="1">
+                        <TextBlock FontSize="16" FontWeight="SemiBold" Text="{Binding FileTitle}" TextTrimming="CharacterEllipsis"
+                                   ToolTip.Tip="{Binding FilePath}" />
+                        <TextBlock Classes="Hint" Text="{Binding EnvironmentInfo}" TextTrimming="CharacterEllipsis"
+                                   ToolTip.Tip="{Binding EnvironmentInfo}" />
+                    </StackPanel>
+                    <ComboBox Grid.Column="1" Margin="8,0,0,0" MinWidth="160" VerticalAlignment="Center"
+                              ItemsSource="{Binding EnvironmentNames}" SelectedIndex="{Binding EnvironmentIndex}"
+                              ToolTip.Tip="Environment from http-client.env.json" />
+                    <Button Grid.Column="2" Margin="8,0,0,0" Classes="accent" Command="{Binding SendCommand}"
+                            ToolTip.Tip="Send the request under the cursor (Ctrl+Enter)">Send</Button>
+                    <Button Grid.Column="3" Margin="6,0,0,0" Command="{Binding CancelCommand}" ToolTip.Tip="Stop waiting (Esc)">Cancel</Button>
+                </Grid>
+                <Panel>
+                    <TextBox x:Name="Editor" Classes="Mono" Text="{Binding EditorText}" AcceptsReturn="True" AcceptsTab="True"
+                             TextWrapping="NoWrap" IsVisible="{Binding HasFile}"
+                             ScrollViewer.HorizontalScrollBarVisibility="Auto" ScrollViewer.VerticalScrollBarVisibility="Auto" />
+                    <TextBlock Classes="Hint" FontSize="14" Margin="24" TextWrapping="Wrap" HorizontalAlignment="Center" VerticalAlignment="Center"
+                               IsVisible="{Binding !HasFile}"
+                               Text="Pick a folder and press Search to list its .http files, or use File > Open / New. Put the cursor on a request and press Ctrl+Enter to send it. Environments come from http-client.env.json, like in Visual Studio and Rider." />
+                </Panel>
+            </DockPanel>
+
+            <GridSplitter Grid.Column="3" Width="6" Background="Transparent" ResizeDirection="Columns" />
+
+            <!-- Right: the response -->
+            <TextBlock Grid.Column="4" Classes="Hint" FontSize="14" Margin="16,0" TextWrapping="Wrap"
+                       VerticalAlignment="Center" HorizontalAlignment="Center" IsVisible="{Binding !HasResponse}"
+                       Text="The response shows up here." />
+
+            <DockPanel Grid.Column="4" Margin="4,0,0,0" IsVisible="{Binding HasResponse}">
+                <StackPanel DockPanel.Dock="Top" Spacing="4" Margin="0,0,0,8">
+                    <TextBlock Text="{Binding ResponseTitle}" FontSize="16" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                    <Grid ColumnDefinitions="Auto,*,Auto,Auto">
+                        <Border Classes="Status" Classes.good="{Binding ResponseIsGood}" Classes.bad="{Binding ResponseIsBad}"
+                                IsVisible="{Binding ResponseStatus, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                            <TextBlock FontWeight="SemiBold" Text="{Binding ResponseStatus}" />
+                        </Border>
+                        <TextBlock Grid.Column="1" Classes="Hint" Margin="10,0,0,0" VerticalAlignment="Center" Text="{Binding ResponseMeta}" />
+                        <Button Grid.Column="2" Classes="Small" Click="CopyBody_OnClick" ToolTip.Tip="Copy the response body">Copy</Button>
+                        <Button Grid.Column="3" Classes="Small" Margin="6,0,0,0" Click="SaveBody_OnClick" ToolTip.Tip="Save the response body to a file">Save body</Button>
+                    </Grid>
+                </StackPanel>
+
+                <Border DockPanel.Dock="Top" Classes="Banner" IsVisible="{Binding ProblemText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                        Background="{DynamicResource BadgeBadBrush}" BorderBrush="{DynamicResource BadBrush}">
+                    <SelectableTextBlock Text="{Binding ProblemText}" TextWrapping="Wrap" />
+                </Border>
+                <Border DockPanel.Dock="Top" Classes="Banner" IsVisible="{Binding WarningText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                        Background="{DynamicResource WarningBackgroundBrush}" BorderBrush="{DynamicResource WarningBorderBrush}">
+                    <SelectableTextBlock Text="{Binding WarningText}" TextWrapping="Wrap" Foreground="{DynamicResource WarningForegroundBrush}" />
+                </Border>
+
+                <TabControl Padding="0,6,0,0">
+                    <TabItem Header="Body">
+                        <TextBox Classes="Mono" Text="{Binding ResponseBody}" IsReadOnly="True" AcceptsReturn="True"
+                                 TextWrapping="{Binding WrapResponse, Converter={x:Static vm:Converters.WrapIfTrue}}"
+                                 ScrollViewer.HorizontalScrollBarVisibility="Auto" ScrollViewer.VerticalScrollBarVisibility="Auto" />
+                    </TabItem>
+                    <TabItem Header="Headers">
+                        <ListBox Classes="Rows" ItemsSource="{Binding ResponseHeaders}">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate x:DataType="vm:NameValueRow">
+                                    <Grid ColumnDefinitions="170,*">
+                                        <SelectableTextBlock FontWeight="SemiBold" Text="{Binding Name}" TextWrapping="Wrap" />
+                                        <SelectableTextBlock Grid.Column="1" Classes="Mono" FontSize="12" Text="{Binding Value}" TextWrapping="Wrap" />
+                                    </Grid>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                    </TabItem>
+                    <TabItem Header="Request">
+                        <TextBox Classes="Mono" Text="{Binding RequestText}" IsReadOnly="True" AcceptsReturn="True" TextWrapping="Wrap"
+                                 ScrollViewer.VerticalScrollBarVisibility="Auto" />
+                    </TabItem>
+                    <TabItem Header="Variables">
+                        <ListBox Classes="Rows" ItemsSource="{Binding UsedVariables}">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate x:DataType="vm:NameValueRow">
+                                    <StackPanel Spacing="1">
+                                        <Grid ColumnDefinitions="170,*">
+                                            <SelectableTextBlock FontWeight="SemiBold" Text="{Binding Name}" TextWrapping="Wrap" />
+                                            <SelectableTextBlock Grid.Column="1" Classes="Mono" FontSize="12" Text="{Binding Value}" TextWrapping="Wrap" />
+                                        </Grid>
+                                        <TextBlock Classes="Hint" Text="{Binding Source}" IsVisible="{Binding HasSource}" />
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                    </TabItem>
+                </TabControl>
+            </DockPanel>
+        </Grid>
+    </DockPanel>
+</Window>

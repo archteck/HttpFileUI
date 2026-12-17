@@ -1,5 +1,9 @@
 # HttpFileUI
 
+> [!IMPORTANT]
+> **HttpFileUI is now part of [DevToolsHub](https://github.com/archteck/DevToolsHub)**, as the *.http files* tool, and this repository is archived.
+> The releases below still work, but new features and fixes only go to DevToolsHub. DevToolsHub reads your HttpFileUI settings the first time you open the tool.
+
 Desktop app (Avalonia, .NET 11) to open, edit and send the requests in your `.http` files, the same files that Visual Studio, Rider and the VS Code REST Client use. Pick an environment from `http-client.env.json`, put the cursor on a request and press Ctrl+Enter: the response shows up next to it, with its status, time, size, headers and a pretty-printed, coloured body. No .http file yet? Make one from an OpenAPI description.
 
 ![A .http file made from an OpenAPI description, with the response of its first request](docs/images/main.png)

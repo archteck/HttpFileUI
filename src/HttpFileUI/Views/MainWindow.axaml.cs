@@ -3,6 +3,8 @@ using Avalonia.Input;
 using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
+using AvaloniaEdit.Document;
+using HttpFileUI.Core.Services.Syntax;
 using HttpFileUI.ViewModels;
 
 namespace HttpFileUI.Views;
@@ -12,23 +14,100 @@ public partial class MainWindow : Window
     private static readonly FilePickerFileType s_httpFiles = new("HTTP request files") { Patterns = ["*.http", "*.rest"] };
     private bool _initialized;
     private bool _closeConfirmed;
+    private bool _loadingEditor;
+    private string? _lastOpenApiSource;
+    private readonly SyntaxColorizer _responseColors;
+    private MainWindowViewModel? _boundViewModel;
 
     public MainWindow()
     {
         InitializeComponent();
-        Editor.NewLine = "\n";
+        SyntaxColorizer.Attach(Editor, SyntaxLanguage.Http);
+        SyntaxColorizer.Attach(RequestEditor, SyntaxLanguage.Http);
+        _responseColors = SyntaxColorizer.Attach(ResponseEditor, SyntaxLanguage.None);
+        Editor.Options.ConvertTabsToSpaces = false;
+        Editor.Options.EnableHyperlinks = false;
+        Editor.Options.EnableEmailHyperlinks = false;
+        Editor.Options.HighlightCurrentLine = true;
+        Editor.TextArea.TextView.Margin = new Avalonia.Thickness(8, 0, 0, 0);
+        ResponseEditor.Options.EnableHyperlinks = false;
+        RequestEditor.Options.EnableHyperlinks = false;
+
         // The editor takes Enter for itself: catch the send shortcuts before it does.
-        Editor.AddHandler(KeyDownEvent, Editor_OnPreviewKeyDown, Avalonia.Interactivity.RoutingStrategies.Tunnel);
-        Editor.PropertyChanged += (_, e) =>
+        Editor.AddHandler(KeyDownEvent, Editor_OnPreviewKeyDown, RoutingStrategies.Tunnel);
+        Editor.TextChanged += (_, _) =>
         {
-            if (e.Property == TextBox.CaretIndexProperty && ViewModel is { } vm)
+            if (!_loadingEditor && ViewModel is { } vm)
             {
-                vm.SetCaretLine(LineOf(Editor.Text, Editor.CaretIndex));
+                vm.EditorText = Editor.Text;
             }
         };
+        Editor.TextArea.Caret.PositionChanged += (_, _) => ViewModel?.SetCaretLine(Editor.TextArea.Caret.Line - 1);
+        DataContextChanged += (_, _) => BindViewModel();
     }
 
     private MainWindowViewModel? ViewModel => DataContext as MainWindowViewModel;
+
+    /// <summary>The editors hold their own documents: copy the view model's text into them when it changes.</summary>
+    private void BindViewModel()
+    {
+        if (_boundViewModel is not null)
+        {
+            _boundViewModel.PropertyChanged -= ViewModel_OnPropertyChanged;
+        }
+
+        _boundViewModel = ViewModel;
+        if (_boundViewModel is null)
+        {
+            return;
+        }
+
+        _boundViewModel.PropertyChanged += ViewModel_OnPropertyChanged;
+        LoadEditor(_boundViewModel.EditorText);
+        ResponseEditor.Document = new TextDocument(_boundViewModel.ResponseBody);
+        RequestEditor.Document = new TextDocument(_boundViewModel.RequestText);
+    }
+
+    private void ViewModel_OnPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (sender is not MainWindowViewModel vm)
+        {
+            return;
+        }
+
+        switch (e.PropertyName)
+        {
+            case nameof(MainWindowViewModel.EditorText) when vm.EditorText != Editor.Text:
+                LoadEditor(vm.EditorText);
+                break;
+            case nameof(MainWindowViewModel.ResponseBody):
+            case nameof(MainWindowViewModel.ResponseLanguage):
+                _responseColors.Language = vm.ResponseLanguage;
+                if (ResponseEditor.Text != vm.ResponseBody)
+                {
+                    ResponseEditor.Document = new TextDocument(vm.ResponseBody);
+                }
+
+                break;
+            case nameof(MainWindowViewModel.RequestText) when RequestEditor.Text != vm.RequestText:
+                RequestEditor.Document = new TextDocument(vm.RequestText);
+                break;
+        }
+    }
+
+    /// <summary>A new document per file, so undo doesn't reach back into the previous file.</summary>
+    private void LoadEditor(string text)
+    {
+        _loadingEditor = true;
+        try
+        {
+            Editor.Document = new TextDocument(text);
+        }
+        finally
+        {
+            _loadingEditor = false;
+        }
+    }
 
     protected override async void OnOpened(EventArgs e)
     {
@@ -41,6 +120,12 @@ public partial class MainWindow : Window
         _initialized = true;
         vm.Ask = (title, message, buttons) => ChoiceDialog.AskAsync(this, title, message, buttons, defaultIndex: 0, accentIndex: 0);
         vm.PickNewFilePath = PickNewFilePathAsync;
+        vm.AskOpenApiSource = async () =>
+        {
+            var source = await OpenApiDialog.AskAsync(this, _lastOpenApiSource);
+            _lastOpenApiSource = source ?? _lastOpenApiSource;
+            return source;
+        };
         await vm.InitializeAsync();
     }
 
@@ -59,26 +144,6 @@ public partial class MainWindow : Window
             _closeConfirmed = true;
             Close();
         }
-    }
-
-    internal static int LineOf(string? text, int index)
-    {
-        if (string.IsNullOrEmpty(text))
-        {
-            return 0;
-        }
-
-        var line = 0;
-        var end = Math.Min(index, text.Length);
-        for (var i = 0; i < end; i++)
-        {
-            if (text[i] == '\n')
-            {
-                line++;
-            }
-        }
-
-        return line;
     }
 
     private static int IndexOfLine(string? text, int line)
@@ -109,8 +174,9 @@ public partial class MainWindow : Window
         {
             var start = IndexOfLine(Editor.Text, item.Block.RequestLine);
             Editor.Focus();
-            Editor.SelectionStart = Editor.SelectionEnd = start;
-            Editor.CaretIndex = start;
+            Editor.TextArea.ClearSelection();
+            Editor.CaretOffset = Math.Min(start, Editor.Document.TextLength);
+            Editor.ScrollToLine(item.Block.RequestLine + 1);
         }
     }
 
@@ -125,7 +191,7 @@ public partial class MainWindow : Window
         if (send)
         {
             e.Handled = true;
-            vm.SetCaretLine(LineOf(Editor.Text, Editor.CaretIndex));
+            vm.SetCaretLine(Editor.TextArea.Caret.Line - 1);
             if (vm.SendCommand.CanExecute(null))
             {
                 vm.SendCommand.Execute(null);
@@ -146,12 +212,12 @@ public partial class MainWindow : Window
         }
     }
 
-    private async Task<string?> PickNewFilePathAsync()
+    private async Task<string?> PickNewFilePathAsync(string suggestedName)
     {
         var options = new FilePickerSaveOptions
         {
             Title = "New .http file",
-            SuggestedFileName = "requests.http",
+            SuggestedFileName = suggestedName,
             DefaultExtension = "http",
             FileTypeChoices = [s_httpFiles],
         };

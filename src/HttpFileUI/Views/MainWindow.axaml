@@ -1,6 +1,7 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:HttpFileUI.ViewModels"
+        xmlns:ae="using:AvaloniaEdit"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         mc:Ignorable="d" d:DesignWidth="1400" d:DesignHeight="800"
@@ -41,6 +42,19 @@
             <Setter Property="FontFamily" Value="Cascadia Mono,Consolas,Menlo,DejaVu Sans Mono,monospace" />
             <Setter Property="FontSize" Value="13" />
         </Style>
+        <Style Selector="ae|TextEditor.Mono">
+            <Setter Property="FontFamily" Value="Cascadia Mono,Consolas,Menlo,DejaVu Sans Mono,monospace" />
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="Padding" Value="6,4" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="BorderBrush" Value="{DynamicResource DividerBrush}" />
+            <Setter Property="Background" Value="{DynamicResource EditorBackgroundBrush}" />
+            <Setter Property="HorizontalScrollBarVisibility" Value="Auto" />
+            <Setter Property="VerticalScrollBarVisibility" Value="Auto" />
+        </Style>
+        <Style Selector="ae|TextEditor.Mono:focus-within">
+            <Setter Property="BorderBrush" Value="{DynamicResource SystemAccentColor}" />
+        </Style>
         <Style Selector="Border.Banner">
             <Setter Property="Padding" Value="10,8" />
             <Setter Property="CornerRadius" Value="4" />
@@ -54,6 +68,15 @@
             <Setter Property="Background" Value="{DynamicResource BadgeInfoBrush}" />
             <Setter Property="VerticalAlignment" Value="Top" />
             <Setter Property="Margin" Value="0,1,8,0" />
+        </Style>
+        <Style Selector="Border.Method.read">
+            <Setter Property="Background" Value="{DynamicResource GoodBackgroundBrush}" />
+        </Style>
+        <Style Selector="Border.Method.change">
+            <Setter Property="Background" Value="{DynamicResource BadgeWarnBrush}" />
+        </Style>
+        <Style Selector="Border.Method.delete">
+            <Setter Property="Background" Value="{DynamicResource BadgeBadBrush}" />
         </Style>
         <Style Selector="Border.Method TextBlock">
             <Setter Property="FontSize" Value="11" />
@@ -90,6 +113,8 @@
         <Menu DockPanel.Dock="Top">
             <MenuItem Header="_File">
                 <MenuItem Header="_New .http file..." Command="{Binding NewFileCommand}" InputGesture="Ctrl+N" />
+                <MenuItem Header="New .http file from Open_API..." Command="{Binding NewFromOpenApiCommand}"
+                          ToolTip.Tip="One request per operation of an OpenAPI description (a file or a URL)" />
                 <MenuItem Header="_Open file..." Click="OpenFile_OnClick" />
                 <MenuItem Header="_Save" Command="{Binding SaveCommand}" InputGesture="Ctrl+S" IsEnabled="{Binding HasFile}" />
                 <MenuItem Header="_Reload from disk" Command="{Binding ReloadCommand}" IsEnabled="{Binding HasFile}" />
@@ -171,7 +196,8 @@
                         <DataTemplate x:DataType="vm:RequestItemViewModel">
                             <Grid ColumnDefinitions="Auto,*" ToolTip.Tip="{Binding Tip}" Background="Transparent"
                                   Tapped="Request_OnTapped" DoubleTapped="Request_OnDoubleTapped">
-                                <Border Classes="Method">
+                                <Border Classes="Method" Classes.read="{Binding IsRead}" Classes.change="{Binding IsChange}"
+                                        Classes.delete="{Binding IsDelete}">
                                     <TextBlock Text="{Binding Method}" />
                                 </Border>
                                 <StackPanel Grid.Column="1" Spacing="1">
@@ -203,9 +229,7 @@
                     <Button Grid.Column="3" Margin="6,0,0,0" Command="{Binding CancelCommand}" ToolTip.Tip="Stop waiting (Esc)">Cancel</Button>
                 </Grid>
                 <Panel>
-                    <TextBox x:Name="Editor" Classes="Mono" Text="{Binding EditorText}" AcceptsReturn="True" AcceptsTab="True"
-                             TextWrapping="NoWrap" IsVisible="{Binding HasFile}"
-                             ScrollViewer.HorizontalScrollBarVisibility="Auto" ScrollViewer.VerticalScrollBarVisibility="Auto" />
+                    <ae:TextEditor x:Name="Editor" Classes="Mono" ShowLineNumbers="True" IsVisible="{Binding HasFile}" />
                     <TextBlock Classes="Hint" FontSize="14" Margin="24" TextWrapping="Wrap" HorizontalAlignment="Center" VerticalAlignment="Center"
                                IsVisible="{Binding !HasFile}"
                                Text="Pick a folder and press Search to list its .http files, or use File > Open / New. Put the cursor on a request and press Ctrl+Enter to send it. Environments come from http-client.env.json, like in Visual Studio and Rider." />
@@ -244,16 +268,15 @@
 
                 <TabControl Padding="0,6,0,0">
                     <TabItem Header="Body">
-                        <TextBox Classes="Mono" Text="{Binding ResponseBody}" IsReadOnly="True" AcceptsReturn="True"
-                                 TextWrapping="{Binding WrapResponse, Converter={x:Static vm:Converters.WrapIfTrue}}"
-                                 ScrollViewer.HorizontalScrollBarVisibility="Auto" ScrollViewer.VerticalScrollBarVisibility="Auto" />
+                        <ae:TextEditor x:Name="ResponseEditor" Classes="Mono" IsReadOnly="True" WordWrap="{Binding WrapResponse}" />
                     </TabItem>
                     <TabItem Header="Headers">
                         <ListBox Classes="Rows" ItemsSource="{Binding ResponseHeaders}">
                             <ListBox.ItemTemplate>
                                 <DataTemplate x:DataType="vm:NameValueRow">
                                     <Grid ColumnDefinitions="170,*">
-                                        <SelectableTextBlock FontWeight="SemiBold" Text="{Binding Name}" TextWrapping="Wrap" />
+                                        <SelectableTextBlock FontWeight="SemiBold" Text="{Binding Name}" TextWrapping="Wrap"
+                                                             Foreground="{DynamicResource SyntaxHeaderNameBrush}" />
                                         <SelectableTextBlock Grid.Column="1" Classes="Mono" FontSize="12" Text="{Binding Value}" TextWrapping="Wrap" />
                                     </Grid>
                                 </DataTemplate>
@@ -261,8 +284,7 @@
                         </ListBox>
                     </TabItem>
                     <TabItem Header="Request">
-                        <TextBox Classes="Mono" Text="{Binding RequestText}" IsReadOnly="True" AcceptsReturn="True" TextWrapping="Wrap"
-                                 ScrollViewer.VerticalScrollBarVisibility="Auto" />
+                        <ae:TextEditor x:Name="RequestEditor" Classes="Mono" IsReadOnly="True" WordWrap="True" />
                     </TabItem>
                     <TabItem Header="Variables">
                         <ListBox Classes="Rows" ItemsSource="{Binding UsedVariables}">

@@ -6,6 +6,8 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using HttpFileUI.Core.Models;
 using HttpFileUI.Core.Services;
+using HttpFileUI.Core.Services.OpenApi;
+using HttpFileUI.Core.Services.Syntax;
 using HttpFileUI.Services;
 
 namespace HttpFileUI.ViewModels;
@@ -61,8 +63,11 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable
     /// <summary>Set by the view: asks a question with buttons and returns the index pressed (-1 = closed).</summary>
     public Func<string, string, IReadOnlyList<string>, Task<int>>? Ask { get; set; }
 
-    /// <summary>Set by the view: asks where to save a new file and returns the path (null = cancelled).</summary>
-    public Func<Task<string?>>? PickNewFilePath { get; set; }
+    /// <summary>Set by the view: asks where to save a new file (given a suggested name) and returns the path (null = cancelled).</summary>
+    public Func<string, Task<string?>>? PickNewFilePath { get; set; }
+
+    /// <summary>Set by the view: asks for the path or URL of an OpenAPI description (null = cancelled).</summary>
+    public Func<Task<string?>>? AskOpenApiSource { get; set; }
 
     [ObservableProperty] private string _statusMessage = "Ready.";
     [ObservableProperty] private bool _isBusy;
@@ -91,6 +96,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable
     [ObservableProperty] private bool _responseIsBad;
     [ObservableProperty] private string _responseMeta = string.Empty;
     [ObservableProperty] private string _responseBody = string.Empty;
+    [ObservableProperty] private SyntaxLanguage _responseLanguage;
     [ObservableProperty] private string _requestText = string.Empty;
     [ObservableProperty] private string? _problemText;
     [ObservableProperty] private string? _warningText;
@@ -330,11 +336,70 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable
     [RelayCommand]
     private async Task NewFileAsync()
     {
-        if (PickNewFilePath is null || !await ConfirmLeaveAsync() || await PickNewFilePath() is not { } path)
+        if (PickNewFilePath is null || !await ConfirmLeaveAsync() || await PickNewFilePath("requests.http") is not { } path)
         {
             return;
         }
 
+        CreateFile(path, NewFileTemplate);
+    }
+
+    /// <summary>Writes a .http file with one request per operation of an OpenAPI description, then opens it.</summary>
+    [RelayCommand]
+    private async Task NewFromOpenApiAsync()
+    {
+        if (AskOpenApiSource is null || PickNewFilePath is null || !await ConfirmLeaveAsync()
+            || await AskOpenApiSource() is not { Length: > 0 } source)
+        {
+            return;
+        }
+
+        OpenApiHttpResult result;
+        IsBusy = true;
+        StatusMessage = $"Reading {source}...";
+        try
+        {
+            using var http = HttpSender.CreateClient(CurrentSendOptions());
+            result = await OpenApiHttpGenerator.GenerateAsync(source, http);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or HttpRequestException or InvalidDataException
+                                       or TaskCanceledException or ArgumentException or NotSupportedException or System.Text.Json.JsonException)
+        {
+            StatusMessage = $"Couldn't read the OpenAPI description: {ex.Message}";
+            return;
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+
+        StatusMessage = $"Found {result.RequestCount} operation(s) in {result.Title}. Pick where to save the .http file.";
+        if (await PickNewFilePath(SuggestFileName(result.Title)) is not { } path)
+        {
+            StatusMessage = "Not created.";
+            return;
+        }
+
+        if (CreateFile(path, result.Text))
+        {
+            StatusMessage = $"Wrote {result.RequestCount} request(s) from {result.Title}."
+                            + (result.Warnings.Count > 0 ? " " + string.Join(" ", result.Warnings) : string.Empty);
+        }
+    }
+
+    internal static string SuggestFileName(string title)
+    {
+        var name = new string(title.Select(c => char.IsLetterOrDigit(c) ? c : '-').ToArray()).Trim('-');
+        while (name.Contains("--", StringComparison.Ordinal))
+        {
+            name = name.Replace("--", "-", StringComparison.Ordinal);
+        }
+
+        return (name.Length == 0 ? "requests" : name) + ".http";
+    }
+
+    private bool CreateFile(string path, string text)
+    {
         if (!HttpFileScanner.IsHttpFile(path))
         {
             path += ".http";
@@ -342,12 +407,12 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable
 
         try
         {
-            _file = HttpFileStore.Save(HttpFileStore.New(path), NewFileTemplate);
+            _file = HttpFileStore.Save(HttpFileStore.New(path), text);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             StatusMessage = $"Couldn't create {path}: {ex.Message}";
-            return;
+            return false;
         }
 
         if (RootFolder is not null && IsUnder(path, RootFolder))
@@ -356,6 +421,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable
         }
 
         OpenFile(path);
+        return true;
     }
 
     internal const string NewFileTemplate =
@@ -539,6 +605,7 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable
         HasResponse = false;
         ResponseStatus = string.Empty;
         ResponseMeta = string.Empty;
+        ResponseLanguage = SyntaxLanguage.None;
         ResponseBody = string.Empty;
         RequestText = string.Empty;
         ProblemText = null;
@@ -599,6 +666,12 @@ public sealed partial class MainWindowViewModel : ViewModelBase, IDisposable
         }
 
         var decoded = BodyDecoder.Decode(response);
+        ResponseLanguage = decoded.Kind switch
+        {
+            BodyKind.Json => SyntaxLanguage.Json,
+            BodyKind.Xml or BodyKind.Html => SyntaxLanguage.Xml,
+            _ => SyntaxLanguage.None,
+        };
         ResponseBody = decoded.Kind switch
         {
             BodyKind.Empty => "(empty body)",

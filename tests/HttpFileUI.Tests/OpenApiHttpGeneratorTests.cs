@@ -128,7 +128,8 @@ public sealed class OpenApiHttpGeneratorTests
         var add = HttpFileParser.Parse(result.Text).Requests[1];
 
         Assert.Contains(add.Headers, h => h is { Name: "Content-Type", Value: "application/json" });
-        var body = System.Text.Json.JsonDocument.Parse(add.Body!).RootElement;
+        using var json = System.Text.Json.JsonDocument.Parse(add.Body!);
+        var body = json.RootElement;
         Assert.False(body.TryGetProperty("id", out _));
         Assert.Equal("Dune", body.GetProperty("title").GetString());
         Assert.Equal("2026-01-01", body.GetProperty("published").GetString());

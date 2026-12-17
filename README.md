@@ -1,15 +1,16 @@
 # HttpFileUI
 
-Desktop app (Avalonia, .NET 11) to open, edit and send the requests in your `.http` files, the same files that Visual Studio, Rider and the VS Code REST Client use. Pick an environment from `http-client.env.json`, put the cursor on a request and press Ctrl+Enter: the response shows up next to it, with its status, time, size, headers and a pretty-printed body.
+Desktop app (Avalonia, .NET 11) to open, edit and send the requests in your `.http` files, the same files that Visual Studio, Rider and the VS Code REST Client use. Pick an environment from `http-client.env.json`, put the cursor on a request and press Ctrl+Enter: the response shows up next to it, with its status, time, size, headers and a pretty-printed, coloured body. No .http file yet? Make one from an OpenAPI description.
 
-![Three requests of a .http file, with the response of the second one](docs/images/main.png)
+![A .http file made from an OpenAPI description, with the response of its first request](docs/images/main.png)
 
 ## What it does
 
 - **Finds your .http files**: searches a folder (a repository, or a folder of repositories) for `.http` and `.rest` files, skipping `bin`, `obj`, `node_modules` and hidden folders. *File > Open* opens any other file, and *File > New* starts one.
-- **Edits them**: a plain text editor. Saving keeps the file's line endings and BOM, and if another program changed the file since it was opened you're asked before it is overwritten.
+- **Makes them from OpenAPI**: *File > New .http file from OpenAPI* takes a description (a file or a URL such as `https://localhost:5001/openapi/v1.json`; JSON or YAML; OpenAPI 2.0 to 3.2) and writes one request per operation: `@baseUrl` from the first server, path parameters as file variables, required query parameters and headers with sample values, the optional ones listed in a comment, `Authorization: Bearer {{token}}` (or the API key header) where the operation needs it, and a JSON body built from the schema or its examples. It's read with [Microsoft.OpenApi](https://github.com/microsoft/OpenAPI.NET), the library Kiota uses; references to other files or URLs are never fetched.
+- **Edits them**: an editor with line numbers and colours for methods, URLs, headers, `{{variables}}`, `@variables`, comments, `# @name` lines and JSON or XML bodies, in the light and the dark theme. Saving keeps the file's line endings and BOM, and if another program changed the file since it was opened you're asked before it is overwritten.
 - **Lists the requests**: each `###` block, with its method and its name (`# @name`), title (the text after `###`) or comment. Click one to jump to it; double-click to send it.
-- **Sends them**: Ctrl+Enter (or F5, or *Send*) sends the request under the cursor; Esc cancels. The response panel has the body (JSON and XML pretty-printed), the headers, the request exactly as sent, and the variables it used with where each value came from. *Copy*, *Save body* and *Request > Copy as curl* are there too.
+- **Sends them**: Ctrl+Enter (or F5, or *Send*) sends the request under the cursor; Esc cancels. The response panel has the body (JSON and XML pretty-printed and coloured), the headers, the request exactly as sent, and the variables it used with where each value came from. *Copy*, *Save body* and *Request > Copy as curl* are there too.
 
 ![The request as sent, with the secret hidden](docs/images/request.png)
 
@@ -53,14 +54,13 @@ An unknown variable stops the request and says which one and in which environmen
 
 ## Limits
 
-- No syntax highlighting (a plain text box keeps the app free of extra packages).
 - No GraphQL, multipart mixed bodies, prompt variables, client certificates or response history.
 - Bodies over 20 MB are cut in the response view (*Save body* saves what was kept).
 
 ## Code
 
-- `src/HttpFileUI.Core`: everything without UI (parser, environments, secrets, variables, sending, curl). It has no Avalonia dependency, so it can be reused elsewhere.
-- `src/HttpFileUI`: the Avalonia app.
+- `src/HttpFileUI.Core`: everything without UI (parser, environments, secrets, variables, sending, curl, the OpenAPI to .http generator, and the tokenizers behind the colours). It has no Avalonia dependency, so it can be reused elsewhere. Its only packages are Microsoft's `Microsoft.OpenApi` and `Microsoft.OpenApi.YamlReader`.
+- `src/HttpFileUI`: the Avalonia app. The editor is [AvaloniaEdit](https://github.com/AvaloniaUI/AvaloniaEdit), from the Avalonia team.
 - `src/HttpFileUIUpdater` and `external/AppKit`: the self-updater, shared with the other apps through [AppKit](https://github.com/archteck/AppKit), a git submodule.
 
 ## Install

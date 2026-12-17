@@ -201,6 +201,13 @@ public sealed class HttpSender(Func<SendOptions, bool, HttpMessageHandler>? hand
         || host.EndsWith(".localhost", StringComparison.OrdinalIgnoreCase)
         || (IPAddress.TryParse(host.Trim('[', ']'), out var ip) && IPAddress.IsLoopback(ip));
 
+    /// <summary>A plain client with the same certificate and redirect rules, for downloads such as an OpenAPI description.</summary>
+    public static HttpClient CreateClient(SendOptions options)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+        return new HttpClient(CreateHandler(options, followRedirects: true)) { Timeout = options.Timeout };
+    }
+
     private static SocketsHttpHandler CreateHandler(SendOptions options, bool followRedirects)
     {
         var handler = new SocketsHttpHandler

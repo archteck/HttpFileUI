@@ -29,6 +29,23 @@
                     <SolidColorBrush x:Key="BadgeWarnBrush" Color="#FFFFF1C9" />
                     <SolidColorBrush x:Key="BadgeInfoBrush" Color="#FFDCEBFB" />
                     <SolidColorBrush x:Key="BadgeMutedBrush" Color="#FFECECEC" />
+                    <SolidColorBrush x:Key="EditorBackgroundBrush" Color="#FFFFFFFF" />
+                    <SolidColorBrush x:Key="SyntaxCommentBrush" Color="#FF008000" />
+                    <SolidColorBrush x:Key="SyntaxSeparatorBrush" Color="#FF7B1FA2" />
+                    <SolidColorBrush x:Key="SyntaxDirectiveBrush" Color="#FFAF00DB" />
+                    <SolidColorBrush x:Key="SyntaxVariableNameBrush" Color="#FF001080" />
+                    <SolidColorBrush x:Key="SyntaxVariableBrush" Color="#FFB35900" />
+                    <SolidColorBrush x:Key="SyntaxMethodBrush" Color="#FF0000FF" />
+                    <SolidColorBrush x:Key="SyntaxUrlBrush" Color="#FF0070C1" />
+                    <SolidColorBrush x:Key="SyntaxVersionBrush" Color="#FF795E26" />
+                    <SolidColorBrush x:Key="SyntaxHeaderNameBrush" Color="#FF267F99" />
+                    <SolidColorBrush x:Key="SyntaxPropertyNameBrush" Color="#FF0451A5" />
+                    <SolidColorBrush x:Key="SyntaxStringLiteralBrush" Color="#FFA31515" />
+                    <SolidColorBrush x:Key="SyntaxNumberBrush" Color="#FF098658" />
+                    <SolidColorBrush x:Key="SyntaxKeywordBrush" Color="#FF0000FF" />
+                    <SolidColorBrush x:Key="SyntaxPunctuationBrush" Color="#FF5F6368" />
+                    <SolidColorBrush x:Key="SyntaxTagBrush" Color="#FF800000" />
+                    <SolidColorBrush x:Key="SyntaxAttributeNameBrush" Color="#FFE50000" />
                 </ResourceDictionary>
                 <ResourceDictionary x:Key="Dark">
                     <SolidColorBrush x:Key="WarningBackgroundBrush" Color="#33E0C200" />
@@ -47,6 +64,23 @@
                     <SolidColorBrush x:Key="BadgeWarnBrush" Color="#55B89F00" />
                     <SolidColorBrush x:Key="BadgeInfoBrush" Color="#554A8BD6" />
                     <SolidColorBrush x:Key="BadgeMutedBrush" Color="#33FFFFFF" />
+                    <SolidColorBrush x:Key="EditorBackgroundBrush" Color="#FF1E1E1E" />
+                    <SolidColorBrush x:Key="SyntaxCommentBrush" Color="#FF6A9955" />
+                    <SolidColorBrush x:Key="SyntaxSeparatorBrush" Color="#FFC586C0" />
+                    <SolidColorBrush x:Key="SyntaxDirectiveBrush" Color="#FFC586C0" />
+                    <SolidColorBrush x:Key="SyntaxVariableNameBrush" Color="#FF9CDCFE" />
+                    <SolidColorBrush x:Key="SyntaxVariableBrush" Color="#FFFFB86C" />
+                    <SolidColorBrush x:Key="SyntaxMethodBrush" Color="#FF569CD6" />
+                    <SolidColorBrush x:Key="SyntaxUrlBrush" Color="#FF4FC1FF" />
+                    <SolidColorBrush x:Key="SyntaxVersionBrush" Color="#FFDCDCAA" />
+                    <SolidColorBrush x:Key="SyntaxHeaderNameBrush" Color="#FF4EC9B0" />
+                    <SolidColorBrush x:Key="SyntaxPropertyNameBrush" Color="#FF9CDCFE" />
+                    <SolidColorBrush x:Key="SyntaxStringLiteralBrush" Color="#FFCE9178" />
+                    <SolidColorBrush x:Key="SyntaxNumberBrush" Color="#FFB5CEA8" />
+                    <SolidColorBrush x:Key="SyntaxKeywordBrush" Color="#FF569CD6" />
+                    <SolidColorBrush x:Key="SyntaxPunctuationBrush" Color="#FFA8ADB4" />
+                    <SolidColorBrush x:Key="SyntaxTagBrush" Color="#FF569CD6" />
+                    <SolidColorBrush x:Key="SyntaxAttributeNameBrush" Color="#FF9CDCFE" />
                 </ResourceDictionary>
             </ResourceDictionary.ThemeDictionaries>
         </ResourceDictionary>
@@ -54,5 +88,6 @@
 
     <Application.Styles>
         <FluentTheme />
+        <StyleInclude Source="avares://AvaloniaEdit/Themes/Fluent/AvaloniaEdit.xaml" />
     </Application.Styles>
 </Application>

@@ -39,6 +39,15 @@ public sealed class RequestItemViewModel(HttpRequestBlock block)
 
     public bool HasWarnings => Block.Warnings.Count > 0;
 
+    // The colour of the method badge.
+    public bool IsCreate => Block.Method == "POST";
+
+    public bool IsChange => Block.Method is "PUT" or "PATCH";
+
+    public bool IsDelete => Block.Method == "DELETE";
+
+    public bool IsRead => !IsCreate && !IsChange && !IsDelete;
+
     public string Tip => string.Join(Environment.NewLine,
         new[] { $"{Block.Method} {Block.Url}", Block.Name is null ? null : $"@name {Block.Name}" }
             .Concat(Block.Warnings).OfType<string>());
